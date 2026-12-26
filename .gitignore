@@ -1,0 +1,13 @@
+﻿# secrets & runtime state
+cred.dat
+cookies.json
+state.json
+window.json
+*.log
+today.json
+extra.json
+board.html
+infolist.html
+edge-profile/
+node_modules/
+__pycache__/
