@@ -1,80 +1,43 @@
-# 深大公文通每日简报（szu-daily-briefing）
+# 深大公文通每日简报
 
-自动抓取深圳大学「校园公文通」，每天生成一份与学业、升学、实习、考公、入党、思政学分等相关的简报。
-
-> 本项目只包含抓取与分析脚本，**不包含任何账号、密码、cookie、session 或浏览器配置**。所有凭据都保存在本机，见下方「安全说明」。
-
-## 功能
-
-- 通过专用 Edge 配置访问公文通（一次登录并「信任此设备」后，后续免验证码）
-- 解析公文通列表页与详情页，按关键词给条目打标签：
-  `teacher / ai / sizheng / studyAbroad / funding / selfPay / intern / party / civil`
-- 支持**漏推补发**：记录上次成功日期，下次自动合并，最多回溯 7 天
-- 生成结构化 `today.json`（标题、单位、日期、分类、摘要、截止提示）
-- 补充来源：教务部、创新创业中心、校主页通知公告
-- 一个 Python 小工具 `szu_search.py`：在公文通里按关键词检索（GBK 表单）
-
-## 目录结构
-
-| 文件 | 作用 |
-|---|---|
-| `run.cmd` | 每日任务入口（Windows） |
-| `daily.ps1` | 调度逻辑：刷新会话 → 抓列表 → 抓补充来源 |
-| `browser.js` | 用 CDP 驱动专用 Edge 配置访问公文通，免验证码 |
-| `login.js` | 备用：直接 CAS 登录（校园网内可用） |
-| `digest.js` | 解析公文通，生成 `today.json` |
-| `extra.js` | 抓取教务部、创新创业、校主页通知公告 |
-| `store-cred.ps1` | 用 DPAPI 在本机保存备用登录凭据 |
-| `szu_search.py` | 公文通关键词检索 |
+抓取校园公文通和几个校内通知页面，按关键词分类，结果保存为 JSON。脚本在 Windows 上运行，通过独立的 Edge 配置保留登录状态。
 
 ## 运行
 
-### 1. 准备
-
-- Windows + Microsoft Edge
-- Node.js ≥ 22（用到全局 `WebSocket`）
-- Python 3（仅 `szu_search.py` 需要）
-
-### 2. 首次登录（只需一次）
+需要 Microsoft Edge 和 Node.js 22 及以上。首次先登录：
 
 ```powershell
 node browser.js login
 ```
 
-会弹出一个独立 Edge 窗口，登录公文通，并勾选「**信任此设备**」。看到公文通列表页后窗口会自动关闭。
+在弹出的 Edge 窗口登录公文通。勾选“信任此设备”可以减少后续验证，登录状态失效时需要重新登录。
 
-### 3. 每日运行
+之后运行：
 
 ```powershell
 cmd /c run.cmd
 ```
 
-输出三行 JSON：会话刷新、digest 摘要、extra 摘要；详细结果在同目录 `today.json`。
+终端输出会话刷新、digest 和 extra 的摘要，详细结果保存在 `today.json` 等文件中。脚本记录上次成功日期，漏跑时最多回溯 7 天。需要每天执行时，应另外配置本机调度。
 
-## 生成的文件（已在 `.gitignore` 中忽略）
+## 文件
 
-| 文件 | 内容 |
-|---|---|
-| `cookies.json` | 会话 cookie（敏感） |
-| `cred.dat` | DPAPI 加密的备用登录凭据（仅当前 Windows 用户可解密） |
-| `edge-profile/` | 专用 Edge 用户配置（含登录态，敏感） |
-| `state.json` / `window.json` | 上次成功日期与抓取窗口 |
-| `today.json` / `extra.json` | 本次结果 |
-| `board.html` / `infolist.html` | 原始页面 |
+| 文件 | 用途 |
+| --- | --- |
+| `run.cmd` / `daily.ps1` | 运行入口和执行顺序 |
+| `browser.js` | Edge 登录和会话刷新 |
+| `digest.js` | 公文通解析、关键词分类和摘要 |
+| `extra.js` | 教务部、创新创业中心、校主页通知 |
+| `login.js` | 备用 CAS 登录方式 |
+| `store-cred.ps1` | 本机保存备用登录凭据 |
+| `szu_search.py` | 关键词检索，需要 Python 3 |
 
-## 安全说明
+分类标签包括学业、升学、实习、考公、入党和思政学分等，匹配依赖脚本中的关键词。
 
-- 仓库内**没有**任何密码、cookie、session、学号或姓名。
-- `cred.dat` 使用 Windows DPAPI 加密，只有创建它的 Windows 账户能解密；如果不想存密码，可以跳过 `store-cred.ps1`，只走浏览器配置方案。
-- `edge-profile/` 里有你的登录态，务必不要提交或分享。
-- 报错时请检查输出里是否包含敏感信息再贴给别人。
+## 本机数据
 
-## 抓取范围
+`cookies.json`、`cred.dat`、`edge-profile/` 保存登录相关信息，不要提交或分享。`cred.dat` 使用 Windows DPAPI 加密；只使用浏览器登录时，可以不保存备用密码。
 
-- 校园公文通：`https://www1.szu.edu.cn/board/`
-- 列表页默认返回近一周全部条目；脚本会解析所有行（兼容不同模板，包括置顶行）
-- 节假日、周末可能没有新增
+`state.json`、`window.json` 保存抓取进度，`today.json`、`extra.json` 保存结果，`board.html`、`infolist.html` 是页面缓存。这些路径已加入 `.gitignore`。
 
-## 许可
-
-仅用于个人学习与信息整理，请遵守深圳大学相关规定。
+公文通入口为 https://www1.szu.edu.cn/board/ 。脚本依赖校内页面结构和登录状态，页面调整后可能需要修改解析逻辑。仅用于个人学习和信息整理。
